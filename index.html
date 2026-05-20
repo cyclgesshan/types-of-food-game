@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>六大類食物分類大作戰！</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: "Microsoft JhengHei", sans-serif;
+            background-color: #f7f9fc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #2c3e50;
+            margin: 0 0 5px 0;
+            font-size: 28px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.05);
+        }
+        p.subtitle {
+            margin: 0 0 15px 0;
+            color: #7f8c8d;
+            font-size: 15px;
+        }
+        .score-board {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #ffffff;
+            background: #34495e;
+            padding: 8px 25px;
+            border-radius: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        /* 遊戲主容器 */
+        .game-main {
+            display: flex;
+            flex-direction: row;
+            width: 100%;
+            max-width: 1200px;
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.06);
+            gap: 25px;
+            align-items: stretch;
+        }
+
+        /* 左側：全新 CSS 高精準分類地圖 */
+        .map-wrapper {
+            position: relative;
+            flex: 3;
+            max-width: 850px;
+            aspect-ratio: 4 / 3;
+            background: #f1f2f6;
+            border-radius: 15px;
+            overflow: hidden;
+            border: 3px solid #dfe4ea;
+            
+            /* 利用 CSS Grid 劃分精準的 6 個工作區塊 */
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 4px;
+        }
+
+        /* 精準分類區塊基礎樣式 */
+        .zone-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-top: 15px;
+            position: relative;
+            font-weight: bold;
+            font-size: 18px;
+            color: #2c3e50;
+            transition: background 0.3s;
+        }
+        .zone-block::before {
+            content: '';
+            position: absolute;
+            bottom: 12px;
+            width: 85%;
+            height: 60%;
+            border: 2px dashed rgba(0,0,0,0.12);
+            border-radius: 10px;
+            pointer-events: none;
+        }
+        .zone-title {
+            background: rgba(255, 255, 255, 0.85);
+            padding: 4px 16px;
+            border-radius: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            z-index: 2;
+        }
+
+        /* 六大類食物視覺專屬色塊 */
+        .zb-grains { background-color: #ffeaa7; }     /* 全穀雜糧 - 黃色調 */
+        .zb-veggies { background-color: #e2f5e7; }    /* 蔬菜類 - 綠色調 */
+        .zb-fruits { background-color: #fab1a0; }     /* 水果類 - 橘紅調 */
+        .zb-protein { background-color: #ffcbcd; }    /* 豆魚蛋肉 - 粉肉色 */
+        .zb-dairy { background-color: #dfe6e9; }      /* 乳品類 - 淺藍灰 */
+        .zb-fats { background-color: #fce4d6; }       /* 油脂堅果 - 淡棕色 */
+
+        /* 右側食物菜籃區 */
+        .basket-sidebar {
+            flex: 1;
+            min-width: 220px;
+            background: #f8f9fa;
+            border: 2px dashed #ced6e0;
+            border-radius: 15px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 15px;
+            position: relative;
+        }
+        .basket-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #57606f;
+            margin-bottom: 5px;
+            border-bottom: 2px solid #ced6e0;
+            width: 100%;
+            text-align: center;
+            padding-bottom: 10px;
+        }
+
+        /* 互動式食物元素：縮小至 85px 讓地圖不擁擠 */
+        .food-item {
+            width: 85px;
+            height: 85px;
+            object-fit: contain;
+            cursor: grab;
+            position: absolute;
+            z-index: 10;
+            transition: transform 0.1s ease;
+            touch-action: none;
+        }
+        .food-item:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+            z-index: 100;
+        }
+
+        /* 在右側菜籃時的樣式 */
+        .food-item.in-basket {
+            position: relative;
+            left: auto !important;
+            top: auto !important;
+            transition: transform 0.2s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.06);
+            border-radius: 10px;
+            background: white;
+            padding: 8px;
+        }
+        .food-item.in-basket:hover {
+            transform: scale(1.05);
+        }
+
+        /* 已成功放入地圖的定位樣式 */
+        .food-item.placed {
+            cursor: default;
+            pointer-events: none;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            100% { transform: scale(1); }
+        }
+
+        /* 訊息提示框 */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            background: rgba(44, 62, 80, 0.95);
+            color: white;
+            padding: 14px 30px;
+            border-radius: 30px;
+            font-size: 16px;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        /* 結算畫面 */
+        .game-over-mask {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.96);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            display: none;
+        }
+        .restart-btn {
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            padding: 14px 35px;
+            font-size: 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 20px;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+            transition: background 0.2s;
+        }
+        .restart-btn:hover { background-color: #27ae60; }
+
+        /* 行動裝置支援 */
+        @media (max-width: 768px) {
+            .game-main { flex-direction: column; padding: 15px; }
+            .basket-sidebar {
+                flex-direction: row;
+                overflow-x: auto;
+                min-height: 130px;
+                width: 100%;
+                justify-content: flex-start;
+            }
+            .basket-title { width: auto; border-bottom: none; padding-bottom: 0; margin-bottom: 0; writing-mode: vertical-lr; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>六大類食物分類大作戰🤖</h1>
+    <p class="subtitle">拖曳右側菜籃中的食物，放到正確的營養色塊中吧！</p>
+    <div class="score-board">本關進度：<span id="score">0</span> / 5</div>
+
+    <div class="game-main">
+        <div class="map-wrapper" id="map-wrapper">
+            <div class="zone-block zb-grains"><span class="zone-title">全穀雜糧類</span></div>
+            <div class="zone-block zb-veggies"><span class="zone-title">蔬菜類</span></div>
+            <div class="zone-block zb-fruits"><span class="zone-title">水果類</span></div>
+            <div class="zone-block zb-protein"><span class="zone-title">豆魚蛋肉類</span></div>
+            <div class="zone-block zb-dairy"><span class="zone-title">乳品類</span></div>
+            <div class="zone-block zb-fats"><span class="zone-title">油脂與堅果種子類</span></div>
+            
+            <div class="game-over-mask" id="game-over-mask">
+                <h2>🎉 恭喜完成分類！</h2>
+                <p style="font-size: 20px; color: #57606f;">你把 5 樣食物都照顧得很好，非常健康喔！</p>
+                <button class="restart-btn" onclick="resetGame()">挑戰下一關</button>
+            </div>
+        </div>
+
+        <div class="basket-sidebar" id="basket-sidebar">
+            <div class="basket-title">待分類菜籃</div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">提示訊息</div>
+
+    <script>
+        // ==========================================
+        // 1. 全食物資料庫
+        // ==========================================
+        const foodDatabase = [
+            { id: 'f1', name: '玉米', type: 'grains', img: '1全榖雜糧類-玉米.png' },
+            { id: 'f2', name: '南瓜', type: 'grains', img: '2全榖雜糧類-南瓜.png' },
+            { id: 'f3', name: '紅豆綠豆', type: 'grains', img: '3全榖雜糧類-紅豆綠豆.png' },
+            { id: 'f4', name: '馬鈴薯', type: 'grains', img: '4全榖雜糧類-馬鈴薯.png' },
+            { id: 'f5', name: '地瓜', type: 'grains', img: '5全榖雜糧類-地瓜.png' },
+            { id: 'f6', name: '豆腐', type: 'protein', img: '6豆魚蛋肉類-豆腐.png' },
+            { id: 'f7', name: '魚', type: 'protein', img: '7豆魚蛋肉類-魚.png' },
+            { id: 'f8', name: '雞蛋', type: 'protein', img: '8豆魚蛋肉類-雞蛋.png' },
+            { id: 'f9', name: '豬肉', type: 'protein', img: '9豆魚蛋肉類-豬肉.png' },
+            { id: 'f10', name: '牛奶', type: 'dairy', img: '10乳品類-牛奶.png' },
+            { id: 'f11', name: '起司', type: 'dairy', img: '11乳品類-起司.png' },
+            { id: 'f12', name: '油', type: 'fats', img: '12油脂與堅果種子類-油.png' },
+            { id: 'f13', name: '堅果', type: 'fats', img: '13油脂與堅果種子類-堅果.png' },
+            { id: 'f14', name: '茄子', type: 'veggies', img: '14蔬菜類-茄子.png' },
+            { id: 'f15', name: '杏鮑菇', type: 'veggies', img: '15蔬菜類-杏鮑菇.png' },
+            { id: 'f16', name: '青江菜', type: 'veggies', img: '16蔬菜類-青江菜.png' },
+            { id: 'f17', name: '紅蘿蔔', type: 'veggies', img: '17蔬菜類-紅蘿蔔.png' },
+            { id: 'f18', name: '香蕉', type: 'fruits', img: '18水果類-香蕉.png' },
+            { id: 'f19', name: '蘋果', type: 'fruits', img: '19水果類-蘋果.png' },
+            { id: 'f20', name: '橘子', type: 'fruits', img: '20水果類-橘子.png' }
+        ];
+
+        // ==========================================
+        // 2. 音效管理系統 (支援靈敏重複撥放與多格式相容)
+        // ==========================================
+        const audioElements = {
+            click: createAudio('click'),
+            success: createAudio('success'),
+            fail: createAudio('fail')
+        };
+
+        function createAudio(filename) {
+            const audio = new Audio();
+            // 同時設定 mp3 與 wav 的相容寫法，如果你準備的是 wav，瀏覽器也會自動辨識
+            audio.src = `${filename}.mp3`; 
+            // 萬一你提供的是 wav 檔，以下程式會提供自動備援機制
+            audio.addEventListener('error', () => {
+                if(audio.src.endsWith('.mp3')) {
+                    audio.src = `${filename}.wav`;
+                }
+            });
+            return audio;
+        }
+
+        function playSound(soundName) {
+            const sound = audioElements[soundName];
+            if (sound) {
+                sound.currentTime = 0; // 倒帶回最開始，確保連續點擊時不會沒聲音
+                sound.play().catch(e => console.log("音效撥放提示: 瀏覽器安全性限制，需與網頁產生首次互動後方可撥放。"));
+            }
+        }
+
+        // ==========================================
+        // 3. 幾何級精準判定區間
+        // ==========================================
+        const zones = {
+            'grains': { 
+                xMin: 0.00, xMax: 0.33, yMin: 0.00, yMax: 0.50,
+                slots: [{x: 0.165, y: 0.32}, {x: 0.10, y: 0.35}, {x: 0.23, y: 0.35}]
+            },
+            'veggies': { 
+                xMin: 0.33, xMax: 0.66, yMin: 0.00, yMax: 0.50,
+                slots: [{x: 0.50, y: 0.32}, {x: 0.43, y: 0.35}, {x: 0.57, y: 0.35}]
+            },
+            'fruits': { 
+                xMin: 0.66, xMax: 1.00, yMin: 0.00, yMax: 0.50,
+                slots: [{x: 0.835, y: 0.32}, {x: 0.77, y: 0.35}, {x: 0.90, y: 0.35}]
+            },
+            'protein': { 
+                xMin: 0.00, xMax: 0.33, yMin: 0.50, yMax: 1.00,
+                slots: [{x: 0.165, y: 0.82}, {x: 0.10, y: 0.85}, {x: 0.23, y: 0.85}]
+            },
+            'dairy': { 
+                xMin: 0.33, xMax: 0.66, yMin: 0.50, yMax: 1.00,
+                slots: [{x: 0.50, y: 0.82}, {x: 0.43, y: 0.85}, {x: 0.57, y: 0.85}]
+            },
+            'fats': { 
+                xMin: 0.66, xMax: 1.00, yMin: 0.50, yMax: 1.00,
+                slots: [{x: 0.835, y: 0.82}, {x: 0.77, y: 0.85}, {x: 0.90, y: 0.85}]
+            }
+        };
+
+        let zoneCounters = { grains: 0, veggies: 0, fruits: 0, protein: 0, dairy: 0, fats: 0 };
+
+        // ==========================================
+        // 4. 遊戲核心邏輯控制
+        // ==========================================
+        let score = 0;
+        let activeDragItem = null;
+        let startX, startY, initialLeft, initialTop;
+        let toastTimer = null;
+
+        const scoreEl = document.getElementById('score');
+        const basketEl = document.getElementById('basket-sidebar');
+        const wrapperEl = document.getElementById('map-wrapper');
+        const gameOverEl = document.getElementById('game-over-mask');
+
+        function initGame() {
+            score = 0;
+            scoreEl.textContent = score;
+            gameOverEl.style.display = 'none';
+            
+            zoneCounters = { grains: 0, veggies: 0, fruits: 0, protein: 0, dairy: 0, fats: 0 };
+            
+            document.querySelectorAll('.food-item').forEach(el => el.remove());
+            
+            const shuffled = [...foodDatabase].sort(() => Math.random() - 0.5);
+            const selectedFoods = shuffled.slice(0, 5);
+            
+            selectedFoods.forEach(foodData => {
+                const img = document.createElement('img');
+                img.src = foodData.img;
+                img.alt = foodData.name;
+                img.className = 'food-item in-basket';
+                img.dataset.id = foodData.id;
+                img.dataset.type = foodData.type;
+                img.dataset.name = foodData.name;
+
+                img.addEventListener('mousedown', dragStart);
+                img.addEventListener('touchstart', dragStart, { passive: false });
+
+                basketEl.appendChild(img);
+            });
+        }
+
+        function dragStart(e) {
+            e.preventDefault();
+            activeDragItem = e.target;
+
+            const pageX = e.type === 'touchstart' ? e.touches[0].pageX : e.pageX;
+            const pageY = e.type === 'touchstart' ? e.touches[0].pageY : e.pageY;
+
+            if (activeDragItem.classList.contains('in-basket')) {
+                // 👉 觸發點擊菜籃食物音效
+                playSound('click');
+
+                activeDragItem.classList.remove('in-basket');
+                wrapperEl.appendChild(activeDragItem);
+                
+                const wrapperRect = wrapperEl.getBoundingClientRect();
+                initialLeft = pageX - wrapperRect.left - window.scrollX - 42.5;
+                initialTop = pageY - wrapperRect.top - window.scrollY - 42.5;
+                
+                activeDragItem.style.left = initialLeft + 'px';
+                activeDragItem.style.top = initialTop + 'px';
+            } else {
+                initialLeft = parseFloat(activeDragItem.style.left);
+                initialTop = parseFloat(activeDragItem.style.top);
+            }
+
+            startX = pageX;
+            startY = pageY;
+
+            document.addEventListener('mousemove', dragMove);
+            document.addEventListener('touchmove', dragMove, { passive: false });
+            document.addEventListener('mouseup', dragEnd);
+            document.addEventListener('touchend', dragEnd);
+        }
+
+        function dragMove(e) {
+            if (!activeDragItem) return;
+            if (e.type === 'touchmove') e.preventDefault();
+
+            const pageX = e.type === 'touchmove' ? e.touches[0].pageX : e.pageX;
+            const pageY = e.type === 'touchmove' ? e.touches[0].pageY : e.pageY;
+
+            const deltaX = pageX - startX;
+            const deltaY = pageY - startY;
+
+            activeDragItem.style.left = (initialLeft + deltaX) + 'px';
+            activeDragItem.style.top = (initialTop + deltaY) + 'px';
+        }
+
+        function dragEnd(e) {
+            if (!activeDragItem) return;
+
+            document.removeEventListener('mousemove', dragMove);
+            document.removeEventListener('touchmove', dragMove);
+            document.removeEventListener('mouseup', dragEnd);
+            document.removeEventListener('touchend', dragEnd);
+
+            const wrapperRect = wrapperEl.getBoundingClientRect();
+            const itemLeft = parseFloat(activeDragItem.style.left);
+            const itemTop = parseFloat(activeDragItem.style.top);
+
+            const centerX = (itemLeft + 42.5) / wrapperRect.width;
+            const centerY = (itemTop + 42.5) / wrapperRect.height;
+
+            const foodType = activeDragItem.dataset.type;
+            const foodName = activeDragItem.dataset.name;
+            const zone = zones[foodType];
+
+            if (centerX >= zone.xMin && centerX <= zone.xMax && centerY >= zone.yMin && centerY <= zone.yMax) {
+                // 🟢 移到正確的位置：撥放 success 音效
+                playSound('success');
+
+                activeDragItem.classList.add('placed');
+                
+                const currentSlotIndex = zoneCounters[foodType];
+                const targetSlot = zone.slots[currentSlotIndex] || { x: zone.slots[0].x + (currentSlotIndex*0.02), y: zone.slots[0].y };
+                
+                zoneCounters[foodType]++;
+
+                activeDragItem.style.left = (targetSlot.x * 100) + '%';
+                activeDragItem.style.top = (targetSlot.y * 100) + '%';
+                activeDragItem.style.transform = 'translate(-50%, -50%)';
+
+                activeDragItem.removeEventListener('mousedown', dragStart);
+                activeDragItem.removeEventListener('touchstart', dragStart);
+
+                score++;
+                scoreEl.textContent = score;
+                showToast(`📢 答對了！【${foodName}】移入 ${getCategoryName(foodType)}！`);
+            } else {
+                // 🔴 移到錯誤的位置：撥放 fail 音效
+                playSound('fail');
+
+                showToast(`❌ 哎呀！【${foodName}】的位置不是這裡，再試試看！`);
+                activeDragItem.classList.add('in-basket');
+                activeDragItem.style.left = 'auto';
+                activeDragItem.style.top = 'auto';
+                basketEl.appendChild(activeDragItem);
+            }
+
+            activeDragItem = null;
+
+            if (score === 5) {
+                setTimeout(() => { gameOverEl.style.display = 'flex'; }, 500);
+            }
+        }
+
+        function getCategoryName(type) {
+            const names = {
+                'grains': '全穀雜糧類', 'veggies': '蔬菜類', 'fruits': '水果類',
+                'protein': '豆魚蛋肉類', 'dairy': '乳品類', 'fats': '油脂與堅果種子類'
+            };
+            return names[type] || '';
+        }
+
+        function showToast(text) {
+            const toast = document.getElementById('toast');
+            toast.textContent = text;
+            toast.style.display = 'block';
+            
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.style.display = 'none';
+            }, 1800);
+        }
+
+        function resetGame() {
+            initGame();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initGame);
+        } else {
+            initGame();
+        }
+    </script>
+</body>
+</html>
